@@ -7,20 +7,20 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 const FORMATS = ['system', '24h', '12h'];
-const FORMAT_LABELS = ['Как в системе', '24 часа', '12 часов'];
+const FORMAT_LABELS = ['System default', '24-hour', '12-hour'];
 
-export default class GifClockPreferences extends ExtensionPreferences {
+export default class MoeClockPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
 
         const page = new Adw.PreferencesPage({
-            title: 'Часы',
+            title: 'Clock',
             icon_name: 'preferences-desktop-theme-symbolic',
         });
 
         const appearance = new Adw.PreferencesGroup({
-            title: 'Внешний вид',
-            description: 'Размер и оформление виджета на рабочем столе.',
+            title: 'Appearance',
+            description: 'Size and look of the desktop widget.',
         });
         page.add(appearance);
 
@@ -32,8 +32,8 @@ export default class GifClockPreferences extends ExtensionPreferences {
             value: settings.get_double('scale'),
         });
         const scaleRow = new Adw.SpinRow({
-            title: 'Масштаб',
-            subtitle: 'Размер цифр относительно автоматически выбранного',
+            title: 'Scale',
+            subtitle: 'Digit size relative to the automatically chosen size',
             adjustment: scaleAdjustment,
             digits: 1,
         });
@@ -43,8 +43,8 @@ export default class GifClockPreferences extends ExtensionPreferences {
         appearance.add(scaleRow);
 
         const backdropRow = new Adw.SwitchRow({
-            title: 'Фоновая подложка',
-            subtitle: 'Полупрозрачная панель под часами',
+            title: 'Backdrop',
+            subtitle: 'Show a translucent panel behind the clock',
             active: settings.get_boolean('show-backdrop'),
         });
         backdropRow.connect('notify::active', () => {
@@ -53,17 +53,17 @@ export default class GifClockPreferences extends ExtensionPreferences {
         appearance.add(backdropRow);
 
         const positionGroup = new Adw.PreferencesGroup({
-            title: 'Положение',
-            description: 'Перетащите часы мышью прямо по рабочему столу.',
+            title: 'Position',
+            description: 'Drag the clock anywhere on the desktop with the mouse.',
         });
         page.add(positionGroup);
 
         const resetRow = new Adw.ActionRow({
-            title: 'Сбросить положение',
-            subtitle: 'Вернуть часы в центр экрана',
+            title: 'Reset position',
+            subtitle: 'Return the clock to the center of the screen',
         });
         const resetButton = new Gtk.Button({
-            label: 'Сбросить',
+            label: 'Reset',
             valign: Gtk.Align.CENTER,
         });
         resetButton.connect('clicked', () => {
@@ -75,12 +75,12 @@ export default class GifClockPreferences extends ExtensionPreferences {
         positionGroup.add(resetRow);
 
         const behaviour = new Adw.PreferencesGroup({
-            title: 'Отображение',
+            title: 'Display',
         });
         page.add(behaviour);
 
         const secondsRow = new Adw.SwitchRow({
-            title: 'Показывать секунды',
+            title: 'Show seconds',
             active: settings.get_boolean('show-seconds'),
         });
         secondsRow.connect('notify::active', () => {
@@ -89,7 +89,7 @@ export default class GifClockPreferences extends ExtensionPreferences {
         behaviour.add(secondsRow);
 
         const dateRow = new Adw.SwitchRow({
-            title: 'Показывать дату',
+            title: 'Show date',
             active: settings.get_boolean('show-date'),
         });
         dateRow.connect('notify::active', () => {
@@ -98,7 +98,7 @@ export default class GifClockPreferences extends ExtensionPreferences {
         behaviour.add(dateRow);
 
         const blinkRow = new Adw.SwitchRow({
-            title: 'Мигать двоеточием',
+            title: 'Blink colon',
             active: settings.get_boolean('blink-colon'),
         });
         blinkRow.connect('notify::active', () => {
@@ -107,7 +107,7 @@ export default class GifClockPreferences extends ExtensionPreferences {
         behaviour.add(blinkRow);
 
         const formatRow = new Adw.ComboRow({
-            title: 'Формат времени',
+            title: 'Time format',
             model: Gtk.StringList.new(FORMAT_LABELS),
         });
         formatRow.selected = Math.max(
