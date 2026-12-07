@@ -1,14 +1,14 @@
 # MoeClock
 
-Виджет часов для рабочего стола GNOME Shell 50. Время собирается из
-анимированных GIF-цифр `0.gif`…`9.gif`.
+A desktop clock widget for GNOME Shell 50. The time is built from animated
+GIF digits `0.gif`–`9.gif`.
 
-Исходные GIF лежат прямо в расширении (`assets/source`). Цифры заранее
-разложены на PNG-кадры (`assets/frames`), а тайминги кадров сохранены в
-`assets/digits.json`. Поэтому анимация не зависит от GIF-декодера GNOME Shell
-и проигрывается точно с исходными задержками.
+The source GIFs are bundled with the extension (`assets/source`). Digits are
+pre-rendered into PNG frames (`assets/frames`), and frame timings are stored in
+`assets/digits.json`. This means the animation does not depend on GNOME Shell's
+GIF decoder and plays back with the original delays.
 
-## Установка
+## Installation
 
 ```sh
 git clone https://github.com/zerftein/MoeClock.git \
@@ -16,79 +16,84 @@ git clone https://github.com/zerftein/MoeClock.git \
 gnome-extensions enable moeclock@zerftein.github.io
 ```
 
-Если GNOME Shell не увидел расширение сразу, перезапустите сессию
-(в Wayland — выйти и войти снова).
+If GNOME Shell does not pick up the extension right away, restart the session
+(on Wayland, log out and log back in).
 
-## Настройки
+## Settings
 
 ```sh
 gnome-extensions prefs moeclock@zerftein.github.io
 ```
 
-Можно изменить масштаб, показ секунд/даты, мигание двоеточия,
-подложку и формат времени (системный / 24 ч / 12 ч).
+You can change the scale, show or hide seconds/date, toggle the blinking colon,
+enable the backdrop, and choose the time format (system / 24-hour / 12-hour).
 
-Виджет можно свободно перетаскивать мышью по рабочему столу — позиция
-сохраняется автоматически. Кнопка «Сбросить положение» в настройках
-возвращает часы в центр экрана.
+The widget can be dragged freely around the desktop with the mouse — its
+position is saved automatically. The "Reset position" button in the settings
+returns the clock to the center of the screen.
 
-По умолчанию виджет расположен по центру основного монитора и показывает
-часы и минуты с датой под ними. Секунды отключены.
+By default the widget sits in the center of the primary monitor and shows hours
+and minutes with the date below. Seconds are disabled.
 
-## Сборка
+## Building
 
-Зависимости: `gnome-shell` (для `gnome-extensions` и `glib-compile-schemas`)
-и Python 3 с Pillow для пересборки кадров.
+Dependencies: `gnome-shell` (for `gnome-extensions` and
+`glib-compile-schemas`) and Python 3 with Pillow to rebuild frames.
 
 ```sh
-# 1. Пересобрать кадры из GIF (нужно только если менялись assets/source)
+# 1. Rebuild frames from GIFs (only needed if assets/source changed)
 python3 tools/build_assets.py
 
-# 2. Скомпилировать схему настроек
+# 2. Compile the settings schema
 glib-compile-schemas schemas
 
-# 3. Собрать zip-пакет расширения
+# 3. Build the extension zip package
 gnome-extensions pack --force \
   --schema=schemas/org.gnome.shell.extensions.moeclock.gschema.xml \
   --extra-source=assets \
   --out-dir=. .
 
-# 4. Установить пакет
+# 4. Install the package
 gnome-extensions install --force \
   moeclock@zerftein.github.io.shell-extension.zip
 ```
 
-Либо те же шаги через Makefile:
+Or the same steps via the Makefile:
 
 ```sh
-make assets   # пересобрать кадры
-make pack     # схема + zip-пакет
-make install  # установить zip
+make assets   # rebuild frames
+make pack     # schema + zip package
+make install  # install the zip
 ```
 
-## Обновление кадров
+## Updating frames
 
-Если исходные GIF-файлы изменились, замени `assets/source/0.gif`…`9.gif`
-и пересобери кадры:
+If the source GIF files change, replace `assets/source/0.gif`–`9.gif` and
+rebuild the frames:
 
 ```sh
 python3 tools/build_assets.py
 ```
 
-Скрипт читает `assets/source` (или путь, переданный аргументом) и заново
-создаёт `assets/frames` и `assets/digits.json`.
+The script reads `assets/source` (or a path passed as an argument) and
+regenerates `assets/frames` and `assets/digits.json`.
 
-## Технические детали
+## Technical details
 
-- Расширение добавляет актёра в `Main.layoutManager._backgroundGroup`,
-  поэтому виджет находится над обоями, но под окнами приложений.
-- Кадры загружаются в `St.ImageContent` (Cogl-текстуры), а не рисуются через
-  Cairo на каждом кадре. Это дёшево и даёт чёткое масштабирование с фильтром
-  `NEAREST`.
-- Таймер часов обновляет цифры раз в секунду; каждая цифра независимо
-  проигрывает цикл кадров со своими задержками.
-- При отключении расширения все актёры, таймеры и настройки освобождаются.
+- The extension adds its actor to `Main.layoutManager._backgroundGroup`, so the
+  widget stays above the wallpaper but below application windows.
+- Frames are loaded into `St.ImageContent` (Cogl textures), not redrawn through
+  Cairo on every frame. This is cheap and gives crisp scaling with the
+  `NEAREST` filter.
+- The clock timer updates the digits once per second; each digit plays its own
+  frame loop with its own delays.
+- When the extension is disabled, all actors, timers and settings are released.
 
-## Лицензия
+## Windows port
 
-GPL-2.0-or-later. См. `LICENSE`.
+An experimental Windows port (C# + WPF) lives in the
+[`win`](https://github.com/zerftein/MoeClock/tree/win) branch.
+
+## License
+
+GPL-2.0-or-later. See `LICENSE`.
