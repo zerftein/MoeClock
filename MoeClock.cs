@@ -210,8 +210,342 @@ namespace MoeClock
 
     public sealed class DigitAsset
     {
-        public BitmapFrame[] Frames;
+        public BitmapSource[] Frames;
         public int[] Delays;
+    }
+
+    internal sealed class GifFrameData
+    {
+        public byte[] Pixels; // BGRA, canvas size
+        public int DelayMs;
+    }
+
+    internal sealed class GifImage
+    {
+        public int Width;
+        public int Height;
+        public List<GifFrameData> Frames = new List<GifFrameData>();
+    }
+
+    // A small, self-contained GIF decoder that composites animated frames the
+    // way the GIF spec intends (disposal methods, transparency, offsets).
+    // WPF's GifBitmapDecoder hands out the raw frames, which makes the
+    // animation alternate between a frame and an empty canvas, so we do it
+    // ourselves.
+    internal static class GifDecoder
+    {
+        private const int MaxCodes = 4096;
+
+        public static GifImage Decode(byte[] data)
+        {
+            if (data == null || data.Length < 13)
+                throw new InvalidDataException("GIF data is too short");
+
+            string signature = Encoding.ASCII.GetString(data, 0, 6);
+            if (signature != "GIF87a" && signature != "GIF89a")
+                throw new InvalidDataException("Unsupported image format: " + signature);
+
+            int pos = 6;
+            int width = ReadUInt16(data, ref pos);
+            int height = ReadUInt16(data, ref pos);
+            if (width <= 0 || height <= 0)
+                throw new InvalidDataException("GIF has an invalid size");
+
+            byte packed = data[pos++];
+            pos++; // background color index
+            pos++; // pixel aspect ratio
+
+            byte[] globalPalette = null;
+            if ((packed & 0x80) != 0)
+                globalPalette = ReadPalette(data, ref pos, 2 << (packed & 0x07));
+
+            GifImage image = new GifImage();
+            image.Width = width;
+            image.Height = height;
+
+            int stride = width * 4;
+            byte[] canvas = new byte[stride * height];
+            byte[] savedCanvas = null;
+
+            int gceDisposal = 0;
+            int gceDelay = 0;
+            int gceTransparent = -1;
+            int pendingDisposal = 0;
+            int pendingLeft = 0, pendingTop = 0, pendingWidth = 0, pendingHeight = 0;
+
+            while (pos < data.Length)
+            {
+                byte block = data[pos++];
+                if (block == 0x3B) // trailer
+                    break;
+
+                if (block == 0x21) // extension
+                {
+                    if (pos >= data.Length)
+                        break;
+                    byte label = data[pos++];
+                    if (label == 0xF9) // graphic control extension
+                    {
+                        int size = data[pos++];
+                        if (size != 4 || pos + 4 > data.Length)
+                            throw new InvalidDataException("Malformed graphic control extension");
+                        byte flags = data[pos++];
+                        gceDelay = data[pos] | (data[pos + 1] << 8);
+                        pos += 2;
+                        gceTransparent = (flags & 0x01) != 0 ? data[pos] : -1;
+                        pos++;
+                        pos++; // block terminator
+                        gceDisposal = (flags >> 2) & 0x07;
+                    }
+                    else
+                    {
+                        SkipSubBlocks(data, ref pos);
+                    }
+                    continue;
+                }
+
+                if (block != 0x2C) // image descriptor
+                    throw new InvalidDataException("Unexpected GIF block: 0x" + block.ToString("X2"));
+
+                int left = ReadUInt16(data, ref pos);
+                int top = ReadUInt16(data, ref pos);
+                int frameWidth = ReadUInt16(data, ref pos);
+                int frameHeight = ReadUInt16(data, ref pos);
+                byte frameFlags = data[pos++];
+                bool interlaced = (frameFlags & 0x40) != 0;
+
+                byte[] palette = globalPalette;
+                if ((frameFlags & 0x80) != 0)
+                    palette = ReadPalette(data, ref pos, 2 << (frameFlags & 0x07));
+                if (palette == null)
+                    throw new InvalidDataException("GIF image has no color table");
+
+                int minCodeSize = data[pos++];
+                byte[] indices = DecodeLzw(data, ref pos, minCodeSize, frameWidth * frameHeight);
+                if (interlaced)
+                    indices = Deinterlace(indices, frameWidth, frameHeight);
+
+                // Apply the disposal of the previous frame before drawing this one.
+                if (pendingDisposal == 2)
+                    ClearRect(canvas, stride, pendingLeft, pendingTop, pendingWidth, pendingHeight);
+                else if (pendingDisposal == 3 && savedCanvas != null)
+                    Array.Copy(savedCanvas, canvas, canvas.Length);
+
+                savedCanvas = (byte[])canvas.Clone();
+                DrawFrame(canvas, stride, indices, palette, left, top, frameWidth, frameHeight, gceTransparent);
+
+                GifFrameData frame = new GifFrameData();
+                frame.Pixels = (byte[])canvas.Clone();
+                frame.DelayMs = gceDelay > 0 ? gceDelay * 10 : 100;
+                image.Frames.Add(frame);
+
+                pendingDisposal = gceDisposal;
+                pendingLeft = left;
+                pendingTop = top;
+                pendingWidth = frameWidth;
+                pendingHeight = frameHeight;
+
+                gceDisposal = 0;
+                gceDelay = 0;
+                gceTransparent = -1;
+            }
+
+            if (image.Frames.Count == 0)
+                throw new InvalidDataException("GIF contains no frames");
+            return image;
+        }
+
+        private static void DrawFrame(byte[] canvas, int stride, byte[] indices, byte[] palette,
+            int left, int top, int frameWidth, int frameHeight, int transparent)
+        {
+            int canvasHeight = canvas.Length / stride;
+            for (int y = 0; y < frameHeight; y++)
+            {
+                int canvasY = top + y;
+                if (canvasY < 0 || canvasY >= canvasHeight)
+                    continue;
+                for (int x = 0; x < frameWidth; x++)
+                {
+                    int canvasX = left + x;
+                    if (canvasX < 0 || canvasX >= stride / 4)
+                        continue;
+                    int index = indices[y * frameWidth + x];
+                    if (index == transparent)
+                        continue;
+                    int source = index * 3;
+                    int target = canvasY * stride + canvasX * 4;
+                    canvas[target] = palette[source + 2];     // blue
+                    canvas[target + 1] = palette[source + 1]; // green
+                    canvas[target + 2] = palette[source];     // red
+                    canvas[target + 3] = 255;
+                }
+            }
+        }
+
+        private static void ClearRect(byte[] canvas, int stride, int left, int top, int width, int height)
+        {
+            int canvasHeight = canvas.Length / stride;
+            for (int y = top; y < top + height && y < canvasHeight; y++)
+            {
+                if (y < 0)
+                    continue;
+                for (int x = left; x < left + width && x < stride / 4; x++)
+                {
+                    if (x < 0)
+                        continue;
+                    int target = y * stride + x * 4;
+                    canvas[target] = 0;
+                    canvas[target + 1] = 0;
+                    canvas[target + 2] = 0;
+                    canvas[target + 3] = 0;
+                }
+            }
+        }
+
+        private static byte[] Deinterlace(byte[] input, int width, int height)
+        {
+            byte[] output = new byte[input.Length];
+            int[] starts = { 0, 4, 2, 1 };
+            int[] steps = { 8, 8, 4, 2 };
+            int source = 0;
+            for (int pass = 0; pass < 4; pass++)
+            {
+                for (int y = starts[pass]; y < height; y += steps[pass])
+                {
+                    Array.Copy(input, source * width, output, y * width, width);
+                    source++;
+                }
+            }
+            return output;
+        }
+
+        private static byte[] DecodeLzw(byte[] data, ref int pos, int minCodeSize, int pixelCount)
+        {
+            List<byte> payload = new List<byte>();
+            while (pos < data.Length)
+            {
+                int length = data[pos++];
+                if (length == 0)
+                    break;
+                if (pos + length > data.Length)
+                    length = data.Length - pos;
+                for (int i = 0; i < length; i++)
+                    payload.Add(data[pos + i]);
+                pos += length;
+            }
+
+            int clearCode = 1 << minCodeSize;
+            int endCode = clearCode + 1;
+            int codeSize = minCodeSize + 1;
+            int nextCode = endCode + 1;
+            int[] prefix = new int[MaxCodes];
+            byte[] suffix = new byte[MaxCodes];
+            for (int i = 0; i < clearCode; i++)
+            {
+                prefix[i] = -1;
+                suffix[i] = (byte)i;
+            }
+
+            byte[] output = new byte[pixelCount];
+            byte[] stack = new byte[MaxCodes];
+            int outPos = 0;
+            int oldCode = -1;
+            byte firstChar = 0;
+            int bytePos = 0, bitBuffer = 0, bitCount = 0;
+
+            while (outPos < pixelCount)
+            {
+                while (bitCount < codeSize && bytePos < payload.Count)
+                {
+                    bitBuffer |= payload[bytePos++] << bitCount;
+                    bitCount += 8;
+                }
+                if (bitCount < codeSize)
+                    break;
+
+                int code = bitBuffer & ((1 << codeSize) - 1);
+                bitBuffer >>= codeSize;
+                bitCount -= codeSize;
+
+                if (code == clearCode)
+                {
+                    codeSize = minCodeSize + 1;
+                    nextCode = endCode + 1;
+                    oldCode = -1;
+                    continue;
+                }
+                if (code == endCode)
+                    break;
+
+                if (oldCode == -1)
+                {
+                    if (code >= clearCode)
+                        break;
+                    output[outPos++] = (byte)code;
+                    oldCode = code;
+                    firstChar = (byte)code;
+                    continue;
+                }
+
+                int codeToExpand = code;
+                int stackSize = 0;
+                if (code >= nextCode)
+                {
+                    stack[stackSize++] = firstChar;
+                    codeToExpand = oldCode;
+                }
+
+                int current = codeToExpand;
+                while (current >= 0 && stackSize < MaxCodes)
+                {
+                    stack[stackSize++] = suffix[current];
+                    current = prefix[current];
+                }
+                firstChar = stack[stackSize - 1];
+                while (stackSize > 0 && outPos < pixelCount)
+                    output[outPos++] = stack[--stackSize];
+
+                if (nextCode < MaxCodes)
+                {
+                    prefix[nextCode] = oldCode;
+                    suffix[nextCode] = firstChar;
+                    nextCode++;
+                    if (nextCode == (1 << codeSize) && codeSize < 12)
+                        codeSize++;
+                }
+                oldCode = code;
+            }
+            return output;
+        }
+
+        private static byte[] ReadPalette(byte[] data, ref int pos, int entries)
+        {
+            byte[] palette = new byte[entries * 3];
+            int bytes = entries * 3;
+            if (pos + bytes > data.Length)
+                throw new InvalidDataException("Truncated GIF color table");
+            Array.Copy(data, pos, palette, 0, bytes);
+            pos += bytes;
+            return palette;
+        }
+
+        private static void SkipSubBlocks(byte[] data, ref int pos)
+        {
+            while (pos < data.Length)
+            {
+                int length = data[pos++];
+                if (length == 0)
+                    break;
+                pos += length;
+            }
+        }
+
+        private static int ReadUInt16(byte[] data, ref int pos)
+        {
+            int value = data[pos] | (data[pos + 1] << 8);
+            pos += 2;
+            return value;
+        }
     }
 
     public sealed class DigitState
@@ -221,7 +555,7 @@ namespace MoeClock
         // and the digit never flickers through the transparent background.
         public Grid Visual;
         public Image[] Layers = new Image[2];
-        public BitmapFrame[] Frames = new BitmapFrame[0];
+        public BitmapSource[] Frames = new BitmapSource[0];
         public int[] Delays = new int[0];
         public double Cycle = 1000;
         public double Phase;
@@ -352,7 +686,7 @@ namespace MoeClock
             return Math.Max(0, Delays.Length - 1);
         }
 
-        private void ShowFrame(BitmapFrame frame, double fadeMs)
+        private void ShowFrame(BitmapSource frame, double fadeMs)
         {
             // Any new frame invalidates the completion callback of an older
             // fade, so it cannot later clear a layer that is visible again.
@@ -578,7 +912,7 @@ namespace MoeClock
         }
 
         // -------------------------------------------------------------------
-        // Assets: decode the original animated GIF digits, keeping delays
+        // Assets: decode the animated GIF digits, keeping delays
         // -------------------------------------------------------------------
         private Dictionary<string, DigitAsset> LoadAssets()
         {
@@ -596,48 +930,48 @@ namespace MoeClock
                     throw new FileNotFoundException("Missing GIF: " + path);
                 }
 
-                byte[] bytes = File.ReadAllBytes(path);
-                using (MemoryStream stream = new MemoryStream(bytes))
+                GifImage gif = GifDecoder.Decode(File.ReadAllBytes(path));
+                List<BitmapSource> frames = new List<BitmapSource>();
+                List<int> delays = new List<int>();
+                int stride = gif.Width * 4;
+
+                foreach (GifFrameData frame in gif.Frames)
                 {
-                    GifBitmapDecoder decoder = new GifBitmapDecoder(
-                        stream,
-                        BitmapCreateOptions.PreservePixelFormat,
-                        BitmapCacheOption.OnLoad);
-
-                    List<BitmapFrame> frames = new List<BitmapFrame>();
-                    List<int> delays = new List<int>();
-
-                    foreach (BitmapFrame frame in decoder.Frames)
-                    {
-                        int delayMs = 100;
-                        BitmapMetadata metadata = frame.Metadata as BitmapMetadata;
-                        if (metadata != null && metadata.ContainsQuery("/grctlext/Delay"))
-                        {
-                            // GIF frame delay is stored in hundredths of a second.
-                            delayMs = Convert.ToInt32(metadata.GetQuery("/grctlext/Delay")) * 10;
-                        }
-                        if (delayMs <= 0)
-                        {
-                            delayMs = 100;
-                        }
-
-                        frame.Freeze();
-                        frames.Add(frame);
-                        delays.Add(Math.Max(20, delayMs));
-                    }
-
-                    if (d == 0 && frames.Count > 0)
-                    {
-                        sourceAspect = (double)frames[0].PixelWidth / (double)frames[0].PixelHeight;
-                    }
-
-                    DigitAsset asset = new DigitAsset();
-                    asset.Frames = frames.ToArray();
-                    asset.Delays = delays.ToArray();
-                    result.Add(d.ToString(CultureInfo.InvariantCulture), asset);
+                    BitmapSource source = BitmapSource.Create(
+                        gif.Width, gif.Height, 96, 96, PixelFormats.Bgra32, null,
+                        frame.Pixels, stride);
+                    source.Freeze();
+                    frames.Add(source);
+                    delays.Add(Math.Max(20, frame.DelayMs));
                 }
+
+                if (d == 0)
+                {
+                    sourceAspect = (double)gif.Width / (double)gif.Height;
+                }
+
+                DigitAsset asset = new DigitAsset();
+                asset.Frames = frames.ToArray();
+                asset.Delays = delays.ToArray();
+                result.Add(d.ToString(CultureInfo.InvariantCulture), asset);
             }
             return result;
+        }
+
+        private static int CountVisiblePixels(BitmapSource source)
+        {
+            int stride = source.PixelWidth * 4;
+            byte[] pixels = new byte[stride * source.PixelHeight];
+            source.CopyPixels(pixels, stride, 0);
+            int count = 0;
+            for (int i = 3; i < pixels.Length; i += 4)
+            {
+                if (pixels[i] != 0)
+                {
+                    count++;
+                }
+            }
+            return count;
         }
 
         // -------------------------------------------------------------------
@@ -2013,6 +2347,18 @@ namespace MoeClock
                 }
                 log("digit " + d + "     : frames=" + asset.Frames.Length + " cycle=" + cycle + "ms");
                 totalFrames += asset.Frames.Length;
+
+                // Regression guard: every composited frame must contain visible
+                // pixels, otherwise the animation blinks frame-empty-frame.
+                int emptyFrames = 0;
+                foreach (BitmapSource frame in asset.Frames)
+                {
+                    if (CountVisiblePixels(frame) == 0)
+                    {
+                        emptyFrames++;
+                    }
+                }
+                check("digit " + d + " has no empty frames", emptyFrames, 0);
             }
             log("total frames: " + totalFrames);
 
