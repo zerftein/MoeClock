@@ -94,6 +94,14 @@ regenerates `assets/frames` and `assets/digits.json`.
 An experimental Windows port (C# + WPF) lives in the
 [`win`](https://github.com/zerftein/MoeClock/tree/win) branch.
 
+## Android port
+
+An experimental Android port (home screen widget) lives in the
+[`android`](https://github.com/zerftein/MoeClock/tree/android) branch. It reuses
+the same pre-extracted frames and per-digit timing, and is built with the Gradle
+wrapper in [`android/`](android/). See
+[`android/README.md`](android/README.md) for build and install steps.
+
 ## License
 
 GPL-2.0-or-later. See `LICENSE`.

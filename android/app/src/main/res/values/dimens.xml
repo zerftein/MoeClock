@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Digit bitmaps are 45x100; the widget scales them via ImageView. -->
+    <dimen name="digit_width">45dp</dimen>
+    <dimen name="digit_height">100dp</dimen>
+    <dimen name="colon_width">16dp</dimen>
+</resources>

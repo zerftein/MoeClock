@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/widget_row"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:id="@+id/digit_h1"
+            android:layout_width="@dimen/digit_width"
+            android:layout_height="@dimen/digit_height"
+            android:scaleType="fitXY"
+            android:src="@drawable/digit_1" />
+
+        <ImageView
+            android:id="@+id/digit_h2"
+            android:layout_width="@dimen/digit_width"
+            android:layout_height="@dimen/digit_height"
+            android:scaleType="fitXY"
+            android:src="@drawable/digit_2" />
+
+        <ImageView
+            android:id="@+id/colon1"
+            android:layout_width="@dimen/colon_width"
+            android:layout_height="@dimen/digit_height"
+            android:scaleType="fitXY"
+            android:src="@drawable/colon" />
+
+        <ImageView
+            android:id="@+id/digit_m1"
+            android:layout_width="@dimen/digit_width"
+            android:layout_height="@dimen/digit_height"
+            android:scaleType="fitXY"
+            android:src="@drawable/digit_3" />
+
+        <ImageView
+            android:id="@+id/digit_m2"
+            android:layout_width="@dimen/digit_width"
+            android:layout_height="@dimen/digit_height"
+            android:scaleType="fitXY"
+            android:src="@drawable/digit_4" />
+
+        <ImageView
+            android:id="@+id/colon2"
+            android:layout_width="@dimen/colon_width"
+            android:layout_height="@dimen/digit_height"
+            android:scaleType="fitXY"
+            android:src="@drawable/colon"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/digit_s1"
+            android:layout_width="@dimen/digit_width"
+            android:layout_height="@dimen/digit_height"
+            android:scaleType="fitXY"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/digit_s2"
+            android:layout_width="@dimen/digit_width"
+            android:layout_height="@dimen/digit_height"
+            android:scaleType="fitXY"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

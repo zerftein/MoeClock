@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MoeClock</string>
+    <string name="widget_description">Desktop clock assembled from animated pixel-art GIF digits</string>
+    <string name="animation_running">MoeClock is animating the clock widget</string>
+    <string name="settings">Settings</string>
+    <string name="show_seconds">Show seconds</string>
+    <string name="blink_colon">Blink the colon</string>
+    <string name="notification_permission_needed">Allow notifications so the animation service can keep running</string>
+    <string name="install_hint">Add the MoeClock widget from your launcher\'s widget picker</string>
+</resources>
