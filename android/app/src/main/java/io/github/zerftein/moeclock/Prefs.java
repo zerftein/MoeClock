@@ -30,6 +30,14 @@ final class Prefs {
         sp.edit().putBoolean("blink_colon", value).apply();
     }
 
+    boolean showBackdrop() {
+        return sp.getBoolean("show_backdrop", true);
+    }
+
+    void setShowBackdrop(boolean value) {
+        sp.edit().putBoolean("show_backdrop", value).apply();
+    }
+
     int id() {
         return appWidgetId;
     }

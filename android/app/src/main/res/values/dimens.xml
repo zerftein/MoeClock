@@ -3,5 +3,5 @@
     <!-- Digit bitmaps are 45x100; the widget scales them via ImageView. -->
     <dimen name="digit_width">45dp</dimen>
     <dimen name="digit_height">100dp</dimen>
-    <dimen name="colon_width">16dp</dimen>
+    <dimen name="colon_width">22dp</dimen>
 </resources>

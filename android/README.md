@@ -31,10 +31,14 @@ launcher home screen
   (`specialUse` type) so the system does not kill it while the home screen is
   visible. It pauses while the screen is off to save battery, and resumes on
   `SCREEN_ON`.
-- **Colon.** Drawn as a generated PNG (`res/drawable-nodpi/colon.png`) and
-  dimmed on odd seconds when *blink colon* is enabled, mirroring the GNOME
-  `Colon` actor. The widget layout has one colon between hours/minutes and a
-  second one before the seconds when *show seconds* is on.
+- **Colon.** Drawn as a generated PNG (`res/drawable-nodpi/colon.png`) sized to
+  the exact colon/digit aspect so the dots stay round, and dimmed on odd seconds
+  when *blink colon* is enabled, mirroring the GNOME `Colon` actor. The widget
+  layout has one colon between hours/minutes and a second one before the seconds
+  when *show seconds* is on.
+- **Backdrop.** A translucent rounded panel sits behind the clock (toggle
+  *Show a backdrop behind the clock* in the settings), like the GNOME flat
+  backdrop. It can be turned off for a bare clock on the wallpaper.
 
 ## Build
 

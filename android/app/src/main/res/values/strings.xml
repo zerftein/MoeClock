@@ -6,6 +6,7 @@
     <string name="settings">Settings</string>
     <string name="show_seconds">Show seconds</string>
     <string name="blink_colon">Blink the colon</string>
+    <string name="show_backdrop">Show a backdrop behind the clock</string>
     <string name="notification_permission_needed">Allow notifications so the animation service can keep running</string>
     <string name="install_hint">Add the MoeClock widget from your launcher\'s widget picker</string>
 </resources>

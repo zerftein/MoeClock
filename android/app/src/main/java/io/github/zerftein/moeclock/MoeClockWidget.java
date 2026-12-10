@@ -92,6 +92,11 @@ public class MoeClockWidget extends AppWidgetProvider {
         views.setViewVisibility(R.id.colon2, visibility);
         views.setViewVisibility(R.id.digit_s1, visibility);
         views.setViewVisibility(R.id.digit_s2, visibility);
+        if (!prefs.showBackdrop()) {
+            // The layout ships with the rounded backdrop; a transparent colour
+            // removes it without needing a second layout.
+            views.setInt(R.id.widget_row, "setBackgroundColor", android.graphics.Color.TRANSPARENT);
+        }
         return views;
     }
 }

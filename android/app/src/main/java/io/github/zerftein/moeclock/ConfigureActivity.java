@@ -26,6 +26,7 @@ public class ConfigureActivity extends Activity {
     private Prefs prefs;
     private CheckBox seconds;
     private CheckBox blink;
+    private CheckBox backdrop;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -97,6 +98,11 @@ public class ConfigureActivity extends Activity {
         blink.setChecked(prefs.blinkColon());
         root.addView(blink);
 
+        backdrop = new CheckBox(this);
+        backdrop.setText(R.string.show_backdrop);
+        backdrop.setChecked(prefs.showBackdrop());
+        root.addView(backdrop);
+
         Button save = new Button(this);
         save.setText(android.R.string.ok);
         save.setOnClickListener(new View.OnClickListener() {
@@ -113,6 +119,7 @@ public class ConfigureActivity extends Activity {
     private void saveAndFinish() {
         prefs.setShowSeconds(seconds.isChecked());
         prefs.setBlinkColon(blink.isChecked());
+        prefs.setShowBackdrop(backdrop.isChecked());
 
         // Re-render immediately so the change is visible without waiting.
         MoeClockWidget.paintStatic(this,
